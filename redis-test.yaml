@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  creationTimestamp: null
+  labels:
+    app: redis-test
+  name: redis-test
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-test
+  strategy: {}
+  template:
+    metadata:
+      creationTimestamp: null
+      labels:
+        app: redis-test
+      annotations:
+        coroot.com/redis-scrape: "true"
+        coroot.com/redis-scrape-port: "6379"
+    spec:
+      imagePullSecrets:
+      - name: docker-auth
+      containers:
+      - image: registry.fdsa.site/redis-test
+        name: redis-test
+        resources: {}
+        volumeMounts:
+        - mountPath: "/data2"
+          name: redis-test-vol
+      - image: redis
+        name: redis
+      volumes:
+      - name: redis-test-vol
+        persistentVolumeClaim:
+          claimName: redis-test-pvc
+status: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  creationTimestamp: null
+  labels:
+    app: redis-test
+  name: redis-test
+spec:
+  ports:
+  - name: 80-8080
+    port: 80
+    protocol: TCP
+    targetPort: 8080
+  selector:
+    app: redis-test
+  type: ClusterIP
+status:
+  loadBalancer: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  creationTimestamp: null
+  name: redis-test
+spec:
+  rules:
+  - host: redis-test.fdsa.site
+    http:
+      paths:
+      - backend:
+          service:
+            name: redis-test
+            port:
+              number: 80
+        path: /
+        pathType: Prefix
+  tls:
+  - hosts:
+    - redis-test.fdsa.site
+    secretName: wildcard-fdsa-site
+status:
+  loadBalancer: {}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: redis-test-pvc
+spec:
+  storageClassName: openebs-hostpath
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 3Gi
